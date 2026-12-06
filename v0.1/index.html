@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#fbf7ec">
+<title>哈雷桌宠 v0.1</title>
+<style>
+  :root { --bg:#fbf7ec; --fade:.28s; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); overflow:hidden; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; align-items:center; justify-content:center;
+         font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+         user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  #stage { position:relative; width:min(100vw, 82vh, 760px); aspect-ratio:1/1; transform-origin:50% 90%; }
+  #stage img { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none;
+               opacity:0; transition:opacity var(--fade) ease; will-change:opacity; -webkit-user-drag:none; }
+  #stage img.on { opacity:1; }
+  .hot { position:absolute; background:transparent; border:0; padding:0; margin:0; cursor:pointer; border-radius:50%; outline:none; }
+  body:not([data-pose="sit"]) .hot { pointer-events:none; cursor:default; }
+  body[data-debug] .hot { background:rgba(255,0,80,.28); outline:2px solid rgba(255,0,80,.8); }
+  #hint { margin-top:1.2vh; font-size:12px; letter-spacing:.12em; color:#a89c86; opacity:.9; }
+  #hint span { margin:0 .5em; }
+  @keyframes bounce { 0%{transform:scale(1)} 30%{transform:scale(1.035,.97)} 60%{transform:scale(.99,1.012)} 100%{transform:scale(1)} }
+  #stage.bounce { animation:bounce .42s ease-out; }
+  @keyframes wiggle { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-.9deg)} 75%{transform:rotate(.9deg)} }
+  body[data-pose="wave"] #stage { animation:wiggle .6s ease-in-out 2; }
+  @media (prefers-reduced-motion: reduce) { #stage.bounce, body[data-pose="wave"] #stage { animation:none; } }
+</style>
+</head>
+<body data-pose="sit">
+  <div id="stage" aria-label="哈雷">
+    <img id="img-sit"   class="on" data-pose="sit"   src="img/sit.webp"   alt="哈雷坐着" draggable="false">
+    <img id="img-happy"            data-pose="happy" src="img/happy.webp" alt="哈雷笑了" draggable="false">
+    <img id="img-belly"            data-pose="belly" src="img/belly.webp" alt="哈雷躺下露肚子" draggable="false">
+    <img id="img-wave"             data-pose="wave"  src="img/wave.webp"  alt="哈雷抬爪打招呼" draggable="false">
+    <!-- 热区按坐姿图 (1024x1024) 里头 / 肚子 / 前爪的位置划分，百分比 -->
+    <button class="hot" id="hot-head"  data-act="happy" aria-label="摸摸头"   style="left:27%;top:3%;width:40%;height:41%"></button>
+    <button class="hot" id="hot-belly" data-act="belly" aria-label="摸摸肚子" style="left:29%;top:46%;width:35%;height:37%;border-radius:40%"></button>
+    <button class="hot" id="hot-paw"   data-act="wave"  aria-label="摸摸爪子" style="left:25%;top:85%;width:34%;height:14%;border-radius:45%"></button>
+  </div>
+  <div id="hint"><span>摸摸头</span>·<span>摸摸肚子</span>·<span>摸摸爪子</span></div>
+<script>
+(function(){
+  var DURATION = { happy:1900, belly:2800, wave:2200 };
+  var stage = document.getElementById('stage');
+  var imgs = {}; [].forEach.call(stage.querySelectorAll('img'), function(i){ imgs[i.dataset.pose]=i; });
+  var busy = false, timer = null;
+  if (/[?&]debug/.test(location.search)) document.body.setAttribute('data-debug','');
+
+  function show(pose){
+    for (var k in imgs) imgs[k].classList.toggle('on', k===pose);
+    document.body.dataset.pose = pose;
+    stage.classList.remove('bounce'); void stage.offsetWidth; stage.classList.add('bounce');
+  }
+  function play(act){
+    if (busy) return; busy = true;
+    show(act);
+    clearTimeout(timer);
+    timer = setTimeout(function(){ show('sit'); setTimeout(function(){ busy=false; }, 320); }, DURATION[act]);
+  }
+  // pointerup 同时覆盖触屏和鼠标；按下时不触发，避免滑动误触
+  [].forEach.call(stage.querySelectorAll('.hot'), function(h){
+    var down=null;
+    h.addEventListener('pointerdown', function(e){ down={x:e.clientX,y:e.clientY}; });
+    h.addEventListener('pointerup', function(e){
+      if (down && Math.hypot(e.clientX-down.x, e.clientY-down.y) > 18) { down=null; return; }
+      down=null; play(h.dataset.act);
+    });
+    h.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); play(h.dataset.act);} });
+  });
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+  // 预解码，避免首次切换卡顿
+  [].forEach.call(stage.querySelectorAll('img'), function(i){ if (i.decode) i.decode().catch(function(){}); });
+  window.__harley = { play: play };
+})();
+</script>
+</body>
+</html>
